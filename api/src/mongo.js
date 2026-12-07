@@ -1,4 +1,5 @@
 import { MongoClient } from "mongodb";
+import { explainResult, timelinePoints } from "./result.js";
 
 const COMPETITION = Number(process.env.COMPETITION || 1);
 const START_ROUND = 0;
@@ -60,6 +61,7 @@ function matchWithoutBuildOrders(match) {
       delete match.overview.players[player].buildOrder;
     }
   }
+  if (match && match.overview) delete match.overview.result;
 
   return match;
 }
@@ -74,20 +76,40 @@ export async function getMatchInfo(match) {
   if (!matchInfo) console.log("Bad match:", match);
   if (!matchInfo) return;
 
+  const player1 = matchInfo.player1;
+  const player2 = matchInfo.player2;
+  const winner = matchInfo.winner === player1 ? 1 : matchInfo.winner === player2 ? 2 : 0;
+  const explained = withResult(matchInfo, { winner, names: { 1: player1, 2: player2 } });
   const rankings = await connect("rankings");
 
   return {
-    ...matchInfo,
+    ...explained,
     player1: {
-      bot: matchInfo.player1,
-      ranking: await rankings.findOne({ competition: COMPETITION, bot: matchInfo.player1 }),
+      bot: player1,
+      ranking: await rankings.findOne({ competition: COMPETITION, bot: player1 }),
     },
     player2: {
-      bot: matchInfo.player2,
-      ranking: await rankings.findOne({ competition: COMPETITION, bot: matchInfo.player2 }),
+      bot: player2,
+      ranking: await rankings.findOne({ competition: COMPETITION, bot: player2 }),
     },
-    history: [...(await listMatches(matches, matchInfo.player1, matchInfo.player2)), ...(await listMatches(matches, matchInfo.player2, matchInfo.player1))],
+    history: [...(await listMatches(matches, player1, player2)), ...(await listMatches(matches, player2, player1))],
   };
+}
+
+function withResult(matchInfo, options) {
+  if (!matchInfo.overview) return matchInfo;
+
+  let result = null;
+  try {
+    const points = timelinePoints(matchInfo.timeline);
+    if (points.length) result = explainResult(points, options);
+  } catch (error) {
+    console.log(error && error.message ? error.message : error);
+  }
+
+  if (!result) result = matchInfo.overview.result || null;
+  if (!result) return matchInfo;
+  return { ...matchInfo, overview: { ...matchInfo.overview, result } };
 }
 
 async function listMatches(matches, player1, player2) {
