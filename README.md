@@ -2,7 +2,7 @@
 
 This fork shows finished games from the StarCraft test lab. It does not scrape aiarena.net, and it does not change the test lab site.
 
-Open `/bot/<test-bot-name>` (for T-Bone, `/bot/t-bone`). Each column is a test group id. Each row is an opponent. A cell opens the match page: build order, army, and timeline. There is no written Gemini review, and the Elo tab stays empty. The rankings page lists the same bots with win rate and Elo left blank.
+Open `/bot/<test-bot-name>` (for T-Bone, `/bot/t-bone`). Each column is a test group id. Each row is an opponent. A cell opens the match page: a comparison of the timings, economy, army, and losses that explain the result, then build order, army, and timeline. There is no written Gemini review, and the Elo tab stays empty. The rankings page lists the same bots with win rate and Elo left blank.
 
 The replay job imports every finished match (Victory, Defeat, Tie, Crash) into its own MongoDB. A test-lab match id is the Kibitz match id. Later runs skip matches that already imported, and retry a failed parse up to three times. A match with no replay file is stored once and then left alone.
 
@@ -58,4 +58,4 @@ More detail is in [replay/README.md](replay/README.md).
 
 ## Check
 
-After the first replay run, open `/bot/t-bone`. The latest test group is a column, each opponent is a row, and a cell shows build order, army, and timeline with no review text.
+After the first replay run, open `/bot/t-bone`. The latest test group is a column, each opponent is a row, and a cell shows why the game was won or lost, then build order, army, and timeline with no review text.
