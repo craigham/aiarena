@@ -18,3 +18,57 @@
   margin-right: 2rem;
   font-size: 80%;
 }
+
+.result-card {
+  width: 100%;
+  padding: 0 1rem 1rem;
+}
+
+.result-headline {
+  font-size: 1.05rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.result-scroll {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.result-table th,
+.result-table td {
+  text-align: left;
+  padding: 0.4rem 0.7rem;
+  border-bottom: 1px solid #e4e4e4;
+  vertical-align: top;
+}
+
+.result-table thead th {
+  font-weight: 600;
+}
+
+.result-winner {
+  color: #00AA00;
+}
+
+.result-loser {
+  color: #AA0000;
+}
+
+.result-lead-ahead {
+  color: #00AA00;
+  font-weight: 600;
+}
+
+.result-lead-behind {
+  color: #AA0000;
+  font-weight: 600;
+}
+
+.result-lead-even {
+  font-weight: 600;
+}

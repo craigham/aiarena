@@ -10,6 +10,7 @@ import Army from "./Army";
 import { UnitIcon } from "./Army";
 import MatchCell from "./MatchCell";
 import Rating from "./Rating";
+import ResultCard from "./match/ResultCard";
 import ReviewCard from "./match/ReviewCard";
 import { historyRows } from "./historyRows";
 
@@ -80,6 +81,8 @@ export default function Match({ bot, match }) {
       <div width="100%" style={{ display: "flex", flexDirection: "row" }}>
         { infos }
       </div>
+
+      <ResultCard result={ match.overview && match.overview.result } match={ match } reverse={ playerMap.reverse } />
 
       <h3 key="heading-history">History</h3>
       <p key="description-history">
