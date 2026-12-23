@@ -5,3 +5,6 @@ secrets
 package-lock.json
 
 todo.md
+
+__pycache__/
+*.pyc
