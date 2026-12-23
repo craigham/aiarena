@@ -181,6 +181,32 @@ def parse_objectives(log_text: str) -> list[dict[str, Any]]:
     return objectives
 
 
+def parse_enc_objectives(log_text: str) -> list[dict[str, Any]]:
+    """Encounter open locations. These are own-army centroids, used only as a last log fallback."""
+    objectives: list[dict[str, Any]] = []
+    for line in log_text.splitlines():
+        rec = parse_prefixed_line(line, "ENC_EVT")
+        if rec is None or rec.get("event_type") != "encounter_started":
+            continue
+        time = _as_float(rec.get("game_time"))
+        point = _point(rec.get("location"))
+        if time is None or point is None:
+            continue
+        encounter_id = rec.get("encounter_id")
+        objectives.append(
+            {
+                "time": time,
+                "x": point[0],
+                "y": point[1],
+                "objective_id": encounter_id if isinstance(encounter_id, str) else None,
+                "source": "enc_location",
+                "event": "encounter_started",
+            }
+        )
+    objectives.sort(key=lambda item: item["time"])
+    return objectives
+
+
 def objective_at(objectives: list[dict[str, Any]], time: float) -> dict[str, Any] | None:
     current = None
     for objective in objectives:

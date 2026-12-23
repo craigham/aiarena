@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from game_analyzer.costs import STIM_HP, is_sieged_tank, loops_to_seconds, type_name
+from game_analyzer.costs import STIM_HP, is_sieged_tank, is_townhall, loops_to_seconds, type_name
 
 
 def _open_text(path: Path):
@@ -39,6 +39,162 @@ def frame_time(frame: dict[str, Any]) -> float:
 def _units(frame: dict[str, Any], key: str) -> list[dict[str, Any]]:
     value = frame.get(key) or []
     return list(value)
+
+
+def _point(value: object) -> tuple[float, float] | None:
+    if isinstance(value, dict):
+        try:
+            return float(value["x"]), float(value["y"])
+        except (KeyError, TypeError, ValueError):
+            return None
+    if isinstance(value, (list, tuple)) and len(value) >= 2:
+        try:
+            return float(value[0]), float(value[1])
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def _unit_point(unit: dict[str, Any]) -> tuple[float, float] | None:
+    try:
+        return float(unit["x"]), float(unit["y"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _enemy_units(frame: dict[str, Any]) -> list[dict[str, Any]]:
+    seen: set[Any] = set()
+    units: list[dict[str, Any]] = []
+    for unit in _units(frame, "enemy_visible") + _units(frame, "enemy_snapshot"):
+        tag = unit.get("tag")
+        if tag in seen:
+            continue
+        seen.add(tag)
+        units.append(unit)
+    return units
+
+
+def _centroid(points: list[tuple[float, float]]) -> tuple[float, float] | None:
+    if not points:
+        return None
+    return (
+        sum(point[0] for point in points) / len(points),
+        sum(point[1] for point in points) / len(points),
+    )
+
+
+def _closest(
+    origin: tuple[float, float],
+    units: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    best = None
+    best_distance = None
+    for unit in units:
+        point = _unit_point(unit)
+        if point is None:
+            continue
+        distance = ((point[0] - origin[0]) ** 2 + (point[1] - origin[1]) ** 2) ** 0.5
+        if best_distance is None or distance < best_distance:
+            best = unit
+            best_distance = distance
+    return best
+
+
+def _order_target(
+    order: dict[str, Any],
+    units_by_tag: dict[Any, dict[str, Any]],
+) -> tuple[float, float] | None:
+    for key in ("target_pos", "target_world_space_pos", "target"):
+        point = _point(order.get(key))
+        if point is not None:
+            return point
+    tag = order.get("target_unit_tag")
+    if tag is None and isinstance(order.get("target"), int):
+        tag = order.get("target")
+    unit = units_by_tag.get(tag)
+    if unit is None:
+        return None
+    return _unit_point(unit)
+
+
+def _order_objective(
+    frame: dict[str, Any],
+    units_by_tag: dict[Any, dict[str, Any]],
+) -> dict[str, Any] | None:
+    own_units = _units(frame, "own_units")
+    ordered = [unit for unit in own_units if is_sieged_tank(unit.get("unit_type"))]
+    ordered.extend(unit for unit in own_units if unit not in ordered)
+    for unit in ordered:
+        for order in unit.get("orders") or []:
+            if not isinstance(order, dict):
+                continue
+            point = _order_target(order, units_by_tag)
+            if point is None:
+                continue
+            return {
+                "x": point[0],
+                "y": point[1],
+                "objective_id": None,
+                "source": "frame_order",
+            }
+    return None
+
+
+def _structure_objective(frame: dict[str, Any]) -> dict[str, Any] | None:
+    own_points = [
+        point
+        for unit in _units(frame, "own_units")
+        if not unit.get("is_structure")
+        for point in [_unit_point(unit)]
+        if point is not None
+    ]
+    origin = _centroid(own_points)
+    if origin is None:
+        return None
+
+    enemy = _enemy_units(frame)
+    townhalls = [unit for unit in enemy if is_townhall(unit.get("unit_type"))]
+    structures = [unit for unit in enemy if unit.get("is_structure")]
+    chosen = _closest(origin, townhalls)
+    source = "enemy_townhall"
+    if chosen is None:
+        chosen = _closest(origin, structures)
+        source = "enemy_structure"
+    if chosen is None:
+        return None
+    point = _unit_point(chosen)
+    if point is None:
+        return None
+    return {
+        "x": point[0],
+        "y": point[1],
+        "objective_id": None,
+        "source": source,
+    }
+
+
+def objectives_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    objectives: list[dict[str, Any]] = []
+    for frame in frames:
+        units_by_tag = {
+            unit.get("tag"): unit
+            for unit in _units(frame, "own_units") + _enemy_units(frame)
+        }
+        chosen = _order_objective(frame, units_by_tag) or _structure_objective(frame)
+        if chosen is None:
+            continue
+        objectives.append(
+            {
+                "time": frame_time(frame),
+                "x": chosen["x"],
+                "y": chosen["y"],
+                "objective_id": chosen.get("objective_id"),
+                "source": chosen["source"],
+                "event": None,
+            }
+        )
+    objectives.sort(key=lambda item: item["time"])
+    return objectives
 
 
 def siege_samples_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:

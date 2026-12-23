@@ -36,6 +36,32 @@ UNIT_TYPE_NAMES = {
 SIEGE_TANK_TYPES = {32, 33, "SIEGETANK", "SIEGETANKSIEGED", "SiegeTank", "SiegeTankSieged"}
 SIEGED_TANK_TYPES = {32, "SIEGETANKSIEGED", "SiegeTankSieged"}
 
+# python-sc2 UnitTypeId townhalls, plus the lab alias that maps 85 to NEXUS.
+TOWNHALL_TYPES = {
+    18,
+    59,
+    85,
+    86,
+    100,
+    101,
+    130,
+    132,
+    "COMMANDCENTER",
+    "ORBITALCOMMAND",
+    "PLANETARYFORTRESS",
+    "NEXUS",
+    "HATCHERY",
+    "LAIR",
+    "HIVE",
+    "CommandCenter",
+    "OrbitalCommand",
+    "PlanetaryFortress",
+    "Nexus",
+    "Hatchery",
+    "Lair",
+    "Hive",
+}
+
 STIM_HP = {
     48: 10.0,
     "MARINE": 10.0,
@@ -130,6 +156,10 @@ def type_name(unit_type: object) -> str:
 
 def is_sieged_tank(unit_type: object) -> bool:
     return unit_type in SIEGED_TANK_TYPES or type_name(unit_type) in SIEGED_TANK_TYPES
+
+
+def is_townhall(unit_type: object) -> bool:
+    return unit_type in TOWNHALL_TYPES or type_name(unit_type) in TOWNHALL_TYPES
 
 
 def loops_to_seconds(game_loop: float) -> float:

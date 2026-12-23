@@ -42,8 +42,13 @@ def analyze_match(
         notes.append("No replay was provided. Siege positions fall back to frames when those exist.")
 
     findings = []
-    findings.extend(detect_distant_sieges(log_text, frames, replay))
+    siege_findings = detect_distant_sieges(log_text, frames, replay)
+    findings.extend(siege_findings)
     findings.extend(detect_inefficient_fights(log_text, frames, replay))
+    if any(finding.get("kind") == "siege_objective_missing" for finding in siege_findings):
+        notes.append(
+            "No objective was found in the log or frames, so distant sieges could not be judged."
+        )
     return {
         "findings": findings,
         "notes": notes,
