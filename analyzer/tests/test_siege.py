@@ -66,8 +66,11 @@ class DistantSiegeDetectorTest(unittest.TestCase):
         finding = findings[0]
         self.assertEqual(finding["kind"], "distant_siege")
         self.assertEqual(finding["tank"], 101)
-        self.assertAlmostEqual(finding["time"], 400.0, places=2)
+        self.assertAlmostEqual(finding["start"], 400.0, places=2)
+        self.assertAlmostEqual(finding["end"], 400.0, places=2)
         self.assertAlmostEqual(finding["distance"], 23.0, places=2)
+        self.assertNotIn("samples", finding)
+        self.assertNotIn("tank_position", finding)
         self.assertEqual(finding["objective"]["x"], 93.0)
         self.assertEqual(finding["objective"]["y"], 143.0)
         self.assertEqual(finding["position_source"], "frames")
@@ -139,6 +142,25 @@ class DistantSiegeDetectorTest(unittest.TestCase):
         findings = detect_distant_sieges(log_text=OBJECTIVE_LOG, frames=frames, replay=None)
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["tank"], 101)
+
+    def test_collapses_many_samples_of_one_siege_into_one_finding(self) -> None:
+        frames = [
+            _frame(8960 + index * 50, [_sieged_tank(101, 70.0 - index * 0.1, 143.0)])
+            for index in range(30)
+        ]
+        findings = detect_distant_sieges(log_text=OBJECTIVE_LOG, frames=frames, replay=None)
+
+        self.assertEqual(len(findings), 1)
+        finding = findings[0]
+        self.assertEqual(finding["kind"], "distant_siege")
+        self.assertEqual(finding["tank"], 101)
+        self.assertAlmostEqual(finding["start"], 400.0, places=2)
+        self.assertGreater(finding["end"], finding["start"])
+        self.assertAlmostEqual(finding["distance"], 25.9, places=2)
+        self.assertEqual(finding["objective"]["x"], 93.0)
+        self.assertEqual(finding["objective"]["y"], 143.0)
+        self.assertNotIn("samples", finding)
+        self.assertNotIn("tank_position", finding)
 
 
 if __name__ == "__main__":

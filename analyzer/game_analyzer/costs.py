@@ -158,6 +158,10 @@ def is_sieged_tank(unit_type: object) -> bool:
     return unit_type in SIEGED_TANK_TYPES or type_name(unit_type) in SIEGED_TANK_TYPES
 
 
+def is_siege_tank(unit_type: object) -> bool:
+    return unit_type in SIEGE_TANK_TYPES or type_name(unit_type) in SIEGE_TANK_TYPES
+
+
 def is_townhall(unit_type: object) -> bool:
     return unit_type in TOWNHALL_TYPES or type_name(unit_type) in TOWNHALL_TYPES
 

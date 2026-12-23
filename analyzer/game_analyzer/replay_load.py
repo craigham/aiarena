@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from game_analyzer.costs import is_siege_tank, is_sieged_tank
+
 ANALYZER_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = ANALYZER_DIR.parent
 DUMP_SCRIPT = ANALYZER_DIR / "dump_replay.mjs"
@@ -47,3 +49,26 @@ def siege_samples_from_replay(replay: dict[str, Any] | None) -> list[dict[str, A
             }
         )
     return samples
+
+
+def tank_mode_samples_from_replay(replay: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not replay:
+        return []
+    samples: list[dict[str, Any]] = []
+    for position in replay.get("positions") or []:
+        unit_type = position.get("type")
+        if not is_siege_tank(unit_type):
+            continue
+        samples.append(
+            {
+                "tag": position.get("tag"),
+                "time": float(position["time"]),
+                "x": float(position["x"]),
+                "y": float(position["y"]),
+                "sieged": is_sieged_tank(unit_type),
+                "source": "replay",
+            }
+        )
+    if samples:
+        return samples
+    return siege_samples_from_replay(replay)

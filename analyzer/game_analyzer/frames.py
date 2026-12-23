@@ -7,7 +7,14 @@ import json
 from pathlib import Path
 from typing import Any, Iterable
 
-from game_analyzer.costs import STIM_HP, is_sieged_tank, is_townhall, loops_to_seconds, type_name
+from game_analyzer.costs import (
+    STIM_HP,
+    is_siege_tank,
+    is_sieged_tank,
+    is_townhall,
+    loops_to_seconds,
+    type_name,
+)
 
 
 def _open_text(path: Path):
@@ -197,12 +204,13 @@ def objectives_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, A
     return objectives
 
 
-def siege_samples_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+def tank_mode_samples_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     samples: list[dict[str, Any]] = []
     for frame in frames:
         time = frame_time(frame)
         for unit in _units(frame, "own_units"):
-            if not is_sieged_tank(unit.get("unit_type")):
+            unit_type = unit.get("unit_type")
+            if not is_siege_tank(unit_type):
                 continue
             samples.append(
                 {
@@ -210,11 +218,15 @@ def siege_samples_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str
                     "time": time,
                     "x": float(unit["x"]),
                     "y": float(unit["y"]),
-                    "sieged": True,
+                    "sieged": is_sieged_tank(unit_type),
                     "source": "frames",
                 }
             )
     return samples
+
+
+def siege_samples_from_frames(frames: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [sample for sample in tank_mode_samples_from_frames(frames) if sample["sieged"]]
 
 
 def _pool(unit: dict[str, Any]) -> float:

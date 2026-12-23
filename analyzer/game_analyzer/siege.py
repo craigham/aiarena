@@ -6,9 +6,13 @@ import math
 from typing import Any
 
 from game_analyzer.costs import DISTANT_SIEGE_DISTANCE
-from game_analyzer.frames import objectives_from_frames, siege_samples_from_frames
+from game_analyzer.frames import (
+    objectives_from_frames,
+    siege_samples_from_frames,
+    tank_mode_samples_from_frames,
+)
 from game_analyzer.log_parse import objective_at, parse_enc_objectives, parse_objectives
-from game_analyzer.replay_load import siege_samples_from_replay
+from game_analyzer.replay_load import siege_samples_from_replay, tank_mode_samples_from_replay
 
 MISSING_OBJECTIVE_MESSAGE = (
     "No objective was found in the log or frames, so distant sieges could not be judged."
@@ -51,15 +55,41 @@ def _missing_objective_finding(sample_count: int) -> dict[str, Any]:
     }
 
 
+def _objective_payload(objective: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "x": objective["x"],
+        "y": objective["y"],
+        "objective_id": objective.get("objective_id"),
+        "source": objective.get("source"),
+        "time": objective.get("time"),
+    }
+
+
+def _finding_from_span(span: dict[str, Any]) -> dict[str, Any] | None:
+    if span.get("objective") is None or span["distance"] <= DISTANT_SIEGE_DISTANCE:
+        return None
+    return {
+        "kind": "distant_siege",
+        "tank": span["tank"],
+        "start": span["start"],
+        "end": span["end"],
+        "distance": span["distance"],
+        "objective": span["objective"],
+        "position_source": span["position_source"],
+    }
+
+
 def detect_distant_sieges(
     log_text: str,
     frames: list[dict[str, Any]] | None,
     replay: dict[str, Any] | None,
 ) -> list[dict[str, Any]]:
     samples = siege_samples_from_frames(frames or [])
+    mode_samples = tank_mode_samples_from_frames(frames or [])
     position_source = "frames"
     if not samples:
         samples = siege_samples_from_replay(replay)
+        mode_samples = tank_mode_samples_from_replay(replay)
         position_source = "replay"
     if not samples:
         return []
@@ -75,58 +105,41 @@ def detect_distant_sieges(
         span = open_span.pop(tag, None)
         if span is None:
             return
-        findings.append(span)
+        finding = _finding_from_span(span)
+        if finding is not None:
+            findings.append(finding)
 
-    samples = sorted(samples, key=lambda item: (item["time"], item["tag"] or 0))
-    last_seen: dict[Any, float] = {}
+    mode_samples = sorted(mode_samples, key=lambda item: (item["time"], item["tag"] or 0))
     judged = 0
 
-    for sample in samples:
+    for sample in mode_samples:
         tag = sample["tag"]
-        objective = best_objective_at(sources, sample["time"])
-        if objective is None:
-            close_span(tag)
-            continue
-        judged += 1
-        distance = _distance(sample["x"], sample["y"], objective["x"], objective["y"])
-        previous_time = last_seen.get(tag)
-        last_seen[tag] = sample["time"]
-        if previous_time is not None and sample["time"] - previous_time > 2.0:
-            close_span(tag)
-
-        if distance <= DISTANT_SIEGE_DISTANCE:
+        if not sample.get("sieged"):
             close_span(tag)
             continue
 
         current = open_span.get(tag)
         if current is None:
             open_span[tag] = {
-                "kind": "distant_siege",
                 "tank": tag,
-                "time": round(sample["time"], 2),
-                "distance": round(distance, 2),
-                "objective": {
-                    "x": objective["x"],
-                    "y": objective["y"],
-                    "objective_id": objective.get("objective_id"),
-                    "source": objective.get("source"),
-                    "time": objective.get("time"),
-                },
-                "tank_position": {"x": sample["x"], "y": sample["y"]},
+                "start": round(sample["time"], 2),
+                "end": round(sample["time"], 2),
+                "distance": 0.0,
+                "objective": None,
                 "position_source": sample.get("source") or position_source,
             }
+            current = open_span[tag]
+        else:
+            current["end"] = round(sample["time"], 2)
+
+        objective = best_objective_at(sources, sample["time"])
+        if objective is None:
             continue
-        if distance > current["distance"]:
+        judged += 1
+        distance = _distance(sample["x"], sample["y"], objective["x"], objective["y"])
+        if current["objective"] is None or distance > current["distance"]:
             current["distance"] = round(distance, 2)
-            current["time"] = round(sample["time"], 2)
-            current["tank_position"] = {"x": sample["x"], "y": sample["y"]}
-            current["objective"] = {
-                "x": objective["x"],
-                "y": objective["y"],
-                "objective_id": objective.get("objective_id"),
-                "source": objective.get("source"),
-                "time": objective.get("time"),
-            }
+            current["objective"] = _objective_payload(objective)
 
     for tag in list(open_span):
         close_span(tag)
@@ -134,5 +147,5 @@ def detect_distant_sieges(
     if judged == 0:
         return [_missing_objective_finding(len(samples))]
 
-    findings.sort(key=lambda item: (item["time"], item["tank"] or 0))
+    findings.sort(key=lambda item: (item["start"], item["tank"] or 0))
     return findings
